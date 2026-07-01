@@ -6,4 +6,5 @@ module "dialogflow" {
   default_language_code = "en"
   time_zone             = "Europe/London"
   webhook_uri           = "https://example.com/webhook"
+  project               = "example-project"
 }

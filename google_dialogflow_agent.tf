@@ -3,4 +3,5 @@ resource "google_dialogflow_agent" "main" {
   default_language_code = var.default_language_code
   time_zone             = var.time_zone
   enable_logging        = true
+  project               = var.project
 }

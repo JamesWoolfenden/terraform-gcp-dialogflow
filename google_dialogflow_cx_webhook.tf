@@ -11,4 +11,6 @@ resource "google_dialogflow_cx_webhook" "main" {
   generic_web_service {
     uri = var.webhook_uri
   }
+
+  enable_stackdriver_logging = true
 }
