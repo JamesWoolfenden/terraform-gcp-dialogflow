@@ -53,7 +53,7 @@ repos:
     rev: 88c78fcb1d1461a5657d1a24b57d69d86ea6d4e5 # v1.0.5
     hooks:
     -   id: pike-docs-go
-        args: ["readme","-d", ".", "-i"]
+        args: ["readme","-d", "."]
 -   repo: 'https://github.com/rhysd/actionlint'
     rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
     hooks:
