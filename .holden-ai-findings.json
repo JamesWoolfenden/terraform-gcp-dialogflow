@@ -91,6 +91,51 @@
       "suppression_reason": null,
       "title": "One variable drives both table and partition expiration, and its default deletes every table in the dataset after 90 days",
       "unresolved_since": null
+    },
+    {
+      "confidence": "high",
+      "explanation": "The comment above google_dialogflow_cx_webhook.main claimed the provider does not expose enable_stackdriver_logging on the webhook and that the field was omitted deliberately, yet the resource sets enable_stackdriver_logging = true (the field exists, deprecated in favour of the agent's logging_settings). The README note likewise cited the wrong holden policy ID (HLD_GCP_237 for the webhook logging check, which is HLD_GCP_238) and called it a holden bug. Both mislead the next maintainer about why the field is present.",
+      "file": "google_dialogflow_cx_webhook.tf",
+      "first_seen": "2026-11-20",
+      "fixable": true,
+      "id": "HOLDEN_AI_005",
+      "last_seen": "2026-11-20",
+      "line": 10,
+      "principle": "maintainability",
+      "related_resources": [
+        "google_dialogflow_cx_agent.main"
+      ],
+      "remediation": "Replace the comment with an accurate one (field is deprecated, logging is governed by the agent's logging_settings, kept so HLD_GCP_238 passes) and rewrite the README note.",
+      "resolution": "Rewrote the webhook comment to state the field is deprecated but kept for HLD_GCP_238, and replaced the stale README note (wrong policy ID) with notes on the optional ES agent, webhook auth and data retention.",
+      "resource": "google_dialogflow_cx_webhook.main",
+      "severity": "INFO",
+      "status": "fixed",
+      "suppression_reason": null,
+      "title": "Webhook comment wrongly said enable_stackdriver_logging does not exist and was omitted; README cited the wrong policy ID",
+      "unresolved_since": null
+    },
+    {
+      "confidence": "high",
+      "explanation": "The module only output agent_id. A Dialogflow CX webhook is referenced by ID from flow and page fulfillments (google_dialogflow_cx_flow / google_dialogflow_cx_page trigger_fulfillment.webhook), and security settings are referenced from the agent, so callers had no way to wire the module's webhook into their flows without reconstructing the resource name by hand.",
+      "file": "outputs.tf",
+      "first_seen": "2026-11-20",
+      "fixable": true,
+      "id": "HOLDEN_AI_006",
+      "last_seen": "2026-11-20",
+      "line": 6,
+      "principle": "reliability",
+      "related_resources": [
+        "google_dialogflow_cx_webhook.main",
+        "google_dialogflow_cx_security_settings.main"
+      ],
+      "remediation": "Add webhook_id and security_settings_id outputs.",
+      "resolution": "Added webhook_id (google_dialogflow_cx_webhook.main.id) and security_settings_id (google_dialogflow_cx_security_settings.main.id) outputs.",
+      "resource": "google_dialogflow_cx_webhook.main",
+      "severity": "LOW",
+      "status": "fixed",
+      "suppression_reason": null,
+      "title": "Module exposes no webhook or security settings ID, so callers cannot reference the webhook from flows and pages",
+      "unresolved_since": null
     }
   ],
   "scan_date": "2026-11-20T00:00:00Z",
@@ -99,10 +144,47 @@
     {
       "first_seen": "2026-11-20",
       "last_seen": "2026-11-20",
-      "rationale": "An authoritative google_project_iam_policy replaces the project's auditConfigs as well as its bindings. When the referenced data.google_iam_policy has no audit_config block, applying it removes Data Access audit logging. Concrete, resource-type-scoped and applies to any Terraform using these types; no built-in policy covers it (HLD_GCP_305/379 cover primitive roles and use of the resource, not audit config loss).",
-      "status": "suggested",
-      "yaml": "id: LOCAL_GCP_001\nname: google_project_iam_policy must carry audit_config in its policy data\nprinciple: logging-and-monitoring\nseverity: MEDIUM\nrationale: |\n  google_project_iam_policy writes the entire project IAM policy, including\n  auditConfigs. If the data.google_iam_policy it is built from has no\n  audit_config block, every Data Access audit log configuration on the\n  project is deleted on apply, and it conflicts with any\n  google_project_iam_audit_config managed elsewhere.\nmessage: |\n  google_project_iam_policy.policy_data comes from a data.google_iam_policy\n  with no audit_config block; applying it removes the project's audit configs.\nremediation: |\n  Add audit_config blocks to the data.google_iam_policy (for example\n  service = \"allServices\" with DATA_READ, DATA_WRITE and ADMIN_READ log\n  types), or use additive google_project_iam_member resources instead.\nresources:\n  google_project_iam_policy:\n    references:\n      via: policy_data\n      type: data.google_iam_policy\n      must:\n        path: audit_config\n        not_null: true\n"
+      "rationale": "redaction_strategy without redaction_scope redacts nothing; no built-in holden policy checks redaction_scope on google_dialogflow_cx_security_settings.",
+      "status": "installed",
+      "yaml": "id: LOCAL_GCP_001\nname: Dialogflow CX security settings must set a redaction scope\nprinciple: data-protection\nseverity: MEDIUM\nrationale: |\n  redaction_strategy picks how data is redacted, redaction_scope picks what.\n  With no scope the service redacts nothing, so conversation history is\n  persisted unredacted while the settings look protective.\nmessage: |\n  google_dialogflow_cx_security_settings has no redaction_scope, so no data is redacted.\nremediation: |\n  Set both fields:\n    redaction_strategy = \"REDACT_WITH_SERVICE\"\n    redaction_scope    = \"REDACT_DISK_STORAGE\"\nresources:\n  google_dialogflow_cx_security_settings:\n    path: redaction_scope\n    not_null: true\n"
+    },
+    {
+      "first_seen": "2026-11-20",
+      "last_seen": "2026-11-20",
+      "rationale": "With no retention_window_days or retention_strategy, CX conversation data is kept for the 365-day service default; no built-in policy checks retention on security settings.",
+      "status": "installed",
+      "yaml": "id: LOCAL_GCP_002\nname: Dialogflow CX security settings must define data retention\nprinciple: data-protection\nseverity: LOW\nrationale: |\n  With neither retention_window_days nor retention_strategy set, persisted\n  conversation data containing sensitive information is kept for the\n  service's 365-day default TTL.\nmessage: |\n  google_dialogflow_cx_security_settings sets neither retention_window_days nor retention_strategy.\nremediation: |\n  Set retention_window_days (lower than 365) or\n  retention_strategy = \"REMOVE_AFTER_CONVERSATION\".\nresources:\n  google_dialogflow_cx_security_settings:\n    any:\n      - path: retention_window_days\n        not_null: true\n      - path: retention_strategy\n        not_null: true\n"
+    },
+    {
+      "first_seen": "2026-11-20",
+      "last_seen": "2026-11-20",
+      "rationale": "A CX webhook with no service_agent_auth, OAuth, service account, Basic-auth or secret headers calls its backend unauthenticated; no built-in policy checks webhook authentication.",
+      "status": "installed",
+      "yaml": "id: LOCAL_GCP_003\nname: Dialogflow CX webhooks must authenticate calls to the backend\nprinciple: identity-and-access\nseverity: MEDIUM\nrationale: |\n  Without service_agent_auth, OAuth, a service account, Basic-auth or secret\n  headers, Dialogflow calls the webhook with no credential, so the backend\n  has to accept unauthenticated traffic and fulfillment calls can be forged.\nmessage: |\n  google_dialogflow_cx_webhook generic_web_service configures no authentication.\nremediation: |\n  Set generic_web_service.service_agent_auth = \"ID_TOKEN\" (or ACCESS_TOKEN),\n  or configure oauth_config / service_account_auth_config.\nresources:\n  google_dialogflow_cx_webhook:\n    any:\n      - path: generic_web_service.service_agent_auth\n        one_of: [ID_TOKEN, ACCESS_TOKEN]\n      - path: generic_web_service.oauth_config\n        not_empty: true\n      - path: generic_web_service.service_account_auth_config\n        not_empty: true\n      - path: generic_web_service.secret_version_for_username_password\n        not_null: true\n      - path: generic_web_service.secret_versions_for_request_headers\n        not_empty: true\n"
     }
   ],
-  "suggested_suppressions": []
+  "suggested_suppressions": [
+    {
+      "accepted": true,
+      "applied": "2026-11-20",
+      "confidence": "high",
+      "file": ".github/workflows/pull_request.yml",
+      "line": 17,
+      "policy_id": "HLD_CI_017",
+      "reason": "The job calls the owner's own reusable workflow repository (JamesWoolfenden/.github) at @main by design, so module CI picks up central workflow fixes without a per-repo SHA bump; the called repo is under the same owner's control.",
+      "resource": "jobs.pr",
+      "suppression_comment": "# holden:ignore:HLD_CI_017: By Design"
+    },
+    {
+      "accepted": true,
+      "applied": "2026-11-20",
+      "confidence": "high",
+      "file": ".github/workflows/verify.yml",
+      "line": 17,
+      "policy_id": "HLD_CI_017",
+      "reason": "The job calls the owner's own reusable workflow repository (JamesWoolfenden/.github) at @main by design, so module CI picks up central workflow fixes without a per-repo SHA bump; the called repo is under the same owner's control.",
+      "resource": "jobs.verify",
+      "suppression_comment": "# holden:ignore:HLD_CI_017: By Design"
+    }
+  ]
 }
