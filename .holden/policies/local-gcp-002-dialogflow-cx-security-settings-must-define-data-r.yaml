@@ -1,0 +1,20 @@
+id: LOCAL_GCP_002
+name: Dialogflow CX security settings must define data retention
+principle: data-protection
+severity: LOW
+rationale: |
+  With neither retention_window_days nor retention_strategy set, persisted
+  conversation data containing sensitive information is kept for the
+  service's 365-day default TTL.
+message: |
+  google_dialogflow_cx_security_settings sets neither retention_window_days nor retention_strategy.
+remediation: |
+  Set retention_window_days (lower than 365) or
+  retention_strategy = "REMOVE_AFTER_CONVERSATION".
+resources:
+  google_dialogflow_cx_security_settings:
+    any:
+      - path: retention_window_days
+        not_null: true
+      - path: retention_strategy
+        not_null: true

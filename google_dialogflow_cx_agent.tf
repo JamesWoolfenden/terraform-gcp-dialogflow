@@ -16,10 +16,13 @@ resource "google_dialogflow_cx_agent" "main" {
   project = var.project
 }
 
-
 resource "google_dialogflow_cx_security_settings" "main" {
   project            = var.project
   display_name       = "${var.display_name}-security-settings"
   redaction_strategy = "REDACT_WITH_SERVICE"
+  redaction_scope    = "REDACT_DISK_STORAGE"
   location           = var.location
+
+  retention_window_days = var.retention_window_days
+  purge_data_types      = ["DIALOGFLOW_HISTORY"]
 }

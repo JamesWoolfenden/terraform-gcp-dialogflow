@@ -1,0 +1,26 @@
+id: LOCAL_GCP_003
+name: Dialogflow CX webhooks must authenticate calls to the backend
+principle: identity-and-access
+severity: MEDIUM
+rationale: |
+  Without service_agent_auth, OAuth, a service account, Basic-auth or secret
+  headers, Dialogflow calls the webhook with no credential, so the backend
+  has to accept unauthenticated traffic and fulfillment calls can be forged.
+message: |
+  google_dialogflow_cx_webhook generic_web_service configures no authentication.
+remediation: |
+  Set generic_web_service.service_agent_auth = "ID_TOKEN" (or ACCESS_TOKEN),
+  or configure oauth_config / service_account_auth_config.
+resources:
+  google_dialogflow_cx_webhook:
+    any:
+      - path: generic_web_service.service_agent_auth
+        one_of: [ID_TOKEN, ACCESS_TOKEN]
+      - path: generic_web_service.oauth_config
+        not_empty: true
+      - path: generic_web_service.service_account_auth_config
+        not_empty: true
+      - path: generic_web_service.secret_version_for_username_password
+        not_null: true
+      - path: generic_web_service.secret_versions_for_request_headers
+        not_empty: true

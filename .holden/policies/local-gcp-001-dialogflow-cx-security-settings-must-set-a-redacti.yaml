@@ -1,0 +1,18 @@
+id: LOCAL_GCP_001
+name: Dialogflow CX security settings must set a redaction scope
+principle: data-protection
+severity: MEDIUM
+rationale: |
+  redaction_strategy picks how data is redacted, redaction_scope picks what.
+  With no scope the service redacts nothing, so conversation history is
+  persisted unredacted while the settings look protective.
+message: |
+  google_dialogflow_cx_security_settings has no redaction_scope, so no data is redacted.
+remediation: |
+  Set both fields:
+    redaction_strategy = "REDACT_WITH_SERVICE"
+    redaction_scope    = "REDACT_DISK_STORAGE"
+resources:
+  google_dialogflow_cx_security_settings:
+    path: redaction_scope
+    not_null: true
